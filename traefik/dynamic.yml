@@ -1,0 +1,37 @@
+http:
+  routers:
+    health:
+      rule: Host(`health.localhost`)
+      entryPoints: [web]
+      middlewares: [gate-auth]
+      service: kuma
+    health-probe:
+      rule: Host(`health.localhost`) && Path(`/healthz`)
+      entryPoints: [web]
+      priority: 100
+      service: ping@internal
+    flagr:
+      rule: Host(`flagr.localhost`)
+      entryPoints: [web]
+      service: flagr
+
+  middlewares:
+    gate-auth:
+      forwardAuth:
+        address: http://gate:8080/authorize
+        trustForwardHeader: false
+        addAuthCookiesToResponse:
+          - workshop_identity
+        authResponseHeaders:
+          - X-Feature-Variant
+          - X-Feature-Fallback
+
+  services:
+    kuma:
+      loadBalancer:
+        servers:
+          - url: http://kuma:3001
+    flagr:
+      loadBalancer:
+        servers:
+          - url: http://flagr:18000

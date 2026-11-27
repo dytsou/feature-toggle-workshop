@@ -1,0 +1,84 @@
+name: feature-toggle-workshop
+
+services:
+  traefik:
+    image: traefik:v3.3.4@sha256:cc11989f418e2cfe5e60fc40c92c1813be847f58eda15eced7d5ac890255ad9e
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    ports:
+      - "127.0.0.1:${WORKSHOP_PORT:-8080}:80"
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    networks: [edge, private]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # FastAPI Gate by default. GATE_CONTEXT=./app-go selects the Go Gate.
+  gate:
+    build:
+      context: ${GATE_CONTEXT:-./app}
+    environment:
+      FLAGR_URL: http://flagr:18000
+      TARGET_URL: http://kuma:3001
+      PORT: "8080"
+      DEV_RELOAD: "1"
+    volumes:
+      - ${GATE_CONTEXT:-./app}:/workspace:ro
+    networks: [private]
+    depends_on:
+      flagr:
+        condition: service_healthy
+      kuma:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  flagr:
+    image: ghcr.io/openflagr/flagr:latest@sha256:813795f6a5af0787ec02218dfc010d3a11bc5426f9042041d832099a6c03c2c6
+    environment:
+      FLAGR_DB_DBCONNECTIONSTR: /data/flagr.db
+    volumes:
+      - flagr-data:/data
+    networks: [private]
+    expose: ["18000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18000/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kuma:
+    image: louislam/uptime-kuma:1.23.16@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
+    volumes:
+      - kuma-data:/app/data
+    networks: [private]
+    expose: ["3001"]
+    healthcheck:
+      test: ["CMD", "extra/healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  kuma-seed:
+    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    command: ["/bin/sh", "/seed/verify-and-copy.sh"]
+    volumes:
+      - ./fixtures/uptime-kuma:/seed:ro
+      - kuma-data:/target
+    networks: [private]
+    restart: "no"
+
+volumes:
+  flagr-data:
+  kuma-data:
+
+networks:
+  edge:
+  private:
+    internal: true

@@ -1,0 +1,22 @@
+# Runtime image lock. The fixture checksum is in fixtures/uptime-kuma/SHA256SUMS.
+schema: 1
+compatibility_tuple: kuma-1.23.16-workshop-v1
+images:
+  traefik:
+    tag: traefik:v3.3.4
+    digest: sha256:cc11989f418e2cfe5e60fc40c92c1813be847f58eda15eced7d5ac890255ad9e
+  flagr:
+    tag: ghcr.io/openflagr/flagr:latest
+    digest: sha256:813795f6a5af0787ec02218dfc010d3a11bc5426f9042041d832099a6c03c2c6
+  kuma:
+    tag: louislam/uptime-kuma:1.23.16
+    digest: sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
+  go_builder:
+    tag: golang:1.26.8-alpine
+    digest: sha256:8ac98ca534ac3f51e1f420a1dd2c15e74c75cfa0f23f3ad27eb5d7236c349a0c
+  alpine_runtime:
+    tag: alpine:3.20
+    digest: sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  uv_python:
+    tag: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    digest: sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca

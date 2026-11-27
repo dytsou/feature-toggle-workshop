@@ -1,0 +1,65 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func evaluateFlag(ctx context.Context, client *http.Client, baseURL string, identity Identity) (Decision, error) {
+	requestBody := evaluationRequest{
+		FlagKey:       "service_health_center",
+		EntityID:      identity.ID,
+		EntityType:    "user",
+		EntityContext: map[string]any{"team": identity.Team, "beta": identity.Beta},
+	}
+	payload, err := json.Marshal(requestBody)
+	if err != nil {
+		return Decision{}, fallbackError("encode_request", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/v1/evaluation", bytes.NewReader(payload))
+	if err != nil {
+		return Decision{}, fallbackError("build_request", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return Decision{}, fallbackError("canceled", ctx.Err())
+		}
+		return Decision{}, fallbackError("transport", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return Decision{}, fallbackError(fmt.Sprintf("http_%d", resp.StatusCode), fmt.Errorf("evaluation status %d", resp.StatusCode))
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return Decision{}, fallbackError("read_body", err)
+	}
+	var result evaluationResponse
+	if err := json.Unmarshal(body, &result); err != nil {
+		return Decision{}, fallbackError("invalid_json", err)
+	}
+	variant := variantField(result.VariantKey, result.Variant)
+	switch variant {
+	case "health_center":
+		return Decision{Variant: variant}, nil
+	case "control":
+		return Decision{Variant: variant}, nil
+	case "":
+		return Decision{Variant: "control", Fallback: false, Reason: "empty_variant"}, nil
+	default:
+		return Decision{Variant: "control", Fallback: false, Reason: "unknown_variant"}, nil
+	}
+}
+
+func routeVariant(variant string) (int, error) {
+	if variant == "health_center" {
+		return http.StatusNoContent, nil
+	}
+	return http.StatusForbidden, nil
+}

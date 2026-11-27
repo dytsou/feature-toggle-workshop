@@ -1,0 +1,30 @@
+name: feature-toggle-workshop
+
+services:
+  traefik:
+    image: traefik:v3.3.4@sha256:cc11989f418e2cfe5e60fc40c92c1813be847f58eda15eced7d5ac890255ad9e
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    ports:
+      - "127.0.0.1:${WORKSHOP_PORT:-8080}:80"
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    networks: [edge, private]
+  flagr:
+    image: ghcr.io/openflagr/flagr:latest@sha256:813795f6a5af0787ec02218dfc010d3a11bc5426f9042041d832099a6c03c2c6
+    environment:
+      FLAGR_DB_DBCONNECTIONSTR: /data/flagr.db
+    volumes: ["flagr-data:/data"]
+    networks: [private]
+  kuma:
+    image: louislam/uptime-kuma:1.23.16@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
+    volumes: ["kuma-data:/app/data"]
+    networks: [private]
+
+volumes:
+  flagr-data:
+  kuma-data:
+networks:
+  edge:
+  private:
+    internal: true

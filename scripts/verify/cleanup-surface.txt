@@ -1,0 +1,4 @@
+# Active files inspected by the Checkpoint 6 cleanup verifier.
+compose.yaml
+traefik/dynamic.yml
+traefik/traefik.yml

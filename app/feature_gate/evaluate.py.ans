@@ -1,0 +1,75 @@
+import json
+
+import httpx
+
+from feature_gate.decision import Decision, EvalContext, FallbackError, variant_field
+from feature_gate.users import Identity
+
+_MAX_BODY = 1 << 20
+
+
+def evaluate_flag(
+    client: httpx.Client,
+    base_url: str,
+    identity: Identity,
+    ctx: EvalContext | None = None,
+) -> Decision:
+    try:
+        payload = json.dumps(
+            {
+                "entityID": identity.id,
+                "entityType": "user",
+                "entityContext": {"team": identity.team, "beta": identity.beta},
+                "flagKey": "service_health_center",
+            },
+            separators=(",", ":"),
+        ).encode()
+    except (TypeError, ValueError) as exc:
+        raise FallbackError("encode_request") from exc
+
+    url = base_url.rstrip("/") + "/api/v1/evaluation"
+    if not url.startswith(("http://", "https://")):
+        raise FallbackError("build_request")
+
+    try:
+        response = client.post(
+            url,
+            content=payload,
+            headers={"Content-Type": "application/json"},
+        )
+    except Exception as exc:
+        if ctx is not None and ctx.err():
+            raise FallbackError("canceled") from exc
+        raise FallbackError("transport") from exc
+
+    if response.status_code < 200 or response.status_code >= 300:
+        raise FallbackError(f"http_{response.status_code}")
+
+    try:
+        body = response.read()
+    except Exception as exc:
+        raise FallbackError("read_body") from exc
+    if len(body) > _MAX_BODY:
+        body = body[:_MAX_BODY]
+
+    try:
+        parsed = json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise FallbackError("invalid_json") from exc
+    if not isinstance(parsed, dict):
+        raise FallbackError("invalid_json")
+
+    variant = variant_field(parsed, "variantKey") or variant_field(parsed, "variant")
+    if variant == "health_center":
+        return Decision(variant=variant)
+    if variant == "control":
+        return Decision(variant=variant)
+    if variant == "":
+        return Decision(variant="control", fallback=False, reason="empty_variant")
+    return Decision(variant="control", fallback=False, reason="unknown_variant")
+
+
+def route_variant(variant: str) -> int:
+    if variant == "health_center":
+        return 204
+    return 403

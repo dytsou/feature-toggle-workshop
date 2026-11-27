@@ -1,0 +1,6 @@
+from feature_gate.decision import Decision, FallbackError
+
+
+def fallback_decision(exc: BaseException) -> Decision:
+    reason = exc.reason if isinstance(exc, FallbackError) else "unknown"
+    return Decision(variant="control", fallback=True, reason=reason)

@@ -1,0 +1,12 @@
+package main
+
+import "errors"
+
+func fallbackDecision(err error) (Decision, error) {
+	reason := "unknown"
+	var cause fallbackCause
+	if errors.As(err, &cause) {
+		reason = cause.reason
+	}
+	return Decision{Variant: "control", Fallback: true, Reason: reason}, nil
+}

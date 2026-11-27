@@ -1,0 +1,14 @@
+.DS_Store
+.env
+*.log
+state/
+fixtures/uptime-kuma/data/*
+!fixtures/uptime-kuma/data/.gitkeep
+!fixtures/uptime-kuma/data/kuma.db
+dist/
+tmp/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc

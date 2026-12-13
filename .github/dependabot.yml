@@ -1,0 +1,22 @@
+# Docker images are pinned in images.lock and copied into fixtures.
+# The Kuma image also has to move with its frozen database, so those
+# updates stay manual.
+# Gate Go modules have no dependencies. The research example pins a
+# cited SDK version, so it stays out of this file too.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directories:
+      - "/app"
+      - "/fixtures/starter/app"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+      include: "scope"
+    groups:
+      python:
+        patterns:
+          - "*"
+        group-by: "dependency-name"
